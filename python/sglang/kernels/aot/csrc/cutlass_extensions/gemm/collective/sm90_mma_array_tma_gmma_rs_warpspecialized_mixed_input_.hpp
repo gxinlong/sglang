@@ -291,6 +291,15 @@ struct CollectiveMmaArrayMixedInput<
                                         KernelConversionMode == ConversionMode::ConvertAndScaleWithZero;
   static constexpr bool UseScaleLookupTable =
       KernelConversionMode == ConversionMode::ConvertAndScale && cutlass::detail::is_Array_v<ElementScale>;
+  static constexpr int ScaleTilesPerPack = [] {
+    if constexpr (UseScaleLookupTable) {
+      constexpr int PackedK = ElementScale::kElements * 128;
+      static_assert(PackedK >= size<2>(TileShape{}) && PackedK % size<2>(TileShape{}) == 0);
+      return PackedK / size<2>(TileShape{});
+    } else {
+      return 1;
+    }
+  }();
   static constexpr size_t SmemAlignmentA = cutlass::detail::alignment_for_swizzle(SmemLayoutA{});
   static constexpr size_t SmemAlignmentB = cutlass::detail::alignment_for_swizzle(SmemLayoutB{});
   static constexpr size_t SmemAlignmentScale = cute::max(SmemAlignmentA, SmemAlignmentB);
@@ -845,7 +854,7 @@ struct CollectiveMmaArrayMixedInput<
         // Temporary factor which will determine which k tile to reload from gmem. Needed so we don't modify tma
         // transaction bytes on the fly. We must do a ceiling divide here to correctly handle with chunk_size == K. In
         // that case, we don't require that K is a multiple of the threadblock tile K
-        const int scale_load_k = *k_tile_iter / 1;
+        const int scale_load_k = *k_tile_iter / ScaleTilesPerPack;
         // const int scale_load_k = *k_tile_iter / mainloop_params.reload_factor; // This will always be 0 when
         // chunk_size == K.
         if (cute::elect_one_sync()) {
@@ -1003,6 +1012,18 @@ struct CollectiveMmaArrayMixedInput<
     static_assert(K_BLOCK_MAX >= 4, "Consider increasing TileShapeK");
 
     ConsumerToken barrier_token = {BarrierStatus::WaitAgain};
+    int const initial_k_tile_count = k_tile_count;
+    int scale_offset = 0;
+    auto get_scale = [&](auto const& scales, int chunk) {
+      auto value = scales[chunk];
+      CUTLASS_PRAGMA_UNROLL
+      for (int tile = 1; tile < ScaleTilesPerPack; ++tile) {
+        if (scale_offset == tile * NumChunksPerTileK) {
+          value = scales[tile * NumChunksPerTileK + chunk];
+        }
+      }
+      return static_cast<float>(value);
+    };
     // First k tile
     {
       barrier_token = pipeline.consumer_try_wait(smem_pipe_read);
@@ -1076,12 +1097,11 @@ struct CollectiveMmaArrayMixedInput<
                 auto scale_coord = make_coord(make_tuple(0, m, 0), mma_m, 0);
 
                 if (chunk_id_ == 0) {
-                  accum(accum_coord) =
-                      intermediate_array[chunk_id_](accum_coord) * static_cast<float>(tCrS(scale_coord)[0]);
+                  accum(accum_coord) = intermediate_array[chunk_id_](accum_coord) * get_scale(tCrS(scale_coord), 0);
                 } else {
                   accum(accum_coord) =
                       fma(intermediate_array[chunk_id_](accum_coord),
-                          static_cast<float>(tCrS(scale_coord)[chunk_id_]),
+                          get_scale(tCrS(scale_coord), chunk_id_),
                           accum(accum_coord));
                 }
               }
@@ -1125,6 +1145,7 @@ struct CollectiveMmaArrayMixedInput<
     // Mainloop GMMAs
     CUTLASS_PRAGMA_NO_UNROLL
     for (; k_tile_count > 1; --k_tile_count) {
+      scale_offset = ((initial_k_tile_count - k_tile_count) % ScaleTilesPerPack) * NumChunksPerTileK;
       //
       // Compute on k_tile
       //
@@ -1176,7 +1197,7 @@ struct CollectiveMmaArrayMixedInput<
 
                       accum(accum_coord) =
                           fma(intermediate_array[chunk_id_](accum_coord),
-                              static_cast<float>(tCrS(scale_coord)[chunk_id_]),
+                              get_scale(tCrS(scale_coord), chunk_id_),
                               accum(accum_coord));
                     }
                   }
@@ -1224,6 +1245,7 @@ struct CollectiveMmaArrayMixedInput<
     {
       //
       // Last k tile
+      scale_offset = ((initial_k_tile_count - 1) % ScaleTilesPerPack) * NumChunksPerTileK;
       //
       Tensor intermediate = make_fragment_like(accum);
 
@@ -1276,8 +1298,8 @@ struct CollectiveMmaArrayMixedInput<
                   auto scale_coord = make_coord(make_tuple(0, m, 0), mma_m, 0);
                   int scale_idx = k_block / NumMMAsPerChunk;
 
-                  accum(accum_coord) = fma(
-                      intermediate(accum_coord), static_cast<float>(tCrS(scale_coord)[scale_idx]), accum(accum_coord));
+                  accum(accum_coord) =
+                      fma(intermediate(accum_coord), get_scale(tCrS(scale_coord), scale_idx), accum(accum_coord));
                 }
               }
             }

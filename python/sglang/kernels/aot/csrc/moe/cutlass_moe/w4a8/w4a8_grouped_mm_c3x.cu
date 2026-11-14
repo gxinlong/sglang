@@ -1,3 +1,7 @@
+#ifndef CUTE_SM90_EXTENDED_MMA_SHAPES_ENABLED
+#define CUTE_SM90_EXTENDED_MMA_SHAPES_ENABLED
+#endif
+
 #include <ATen/cuda/CUDAContext.h>
 #include <c10/cuda/CUDAGuard.h>
 #include <cudaTypedefs.h>
@@ -15,7 +19,7 @@ namespace {
 
 enum class Sched { PP, CO };
 
-template <int M, int N, int K, int A, int B, int C, Sched S>
+template <int M, int N, int K, int A, int B, int C, Sched S, int ScalePackAlignment = K / 128>
 struct SM90W4A8Config {
   using KernelSchedule = std::conditional_t<
       S == Sched::PP,
@@ -29,14 +33,15 @@ struct SM90W4A8Config {
 
   using TileShape = cute::Shape<cute::Int<M>, cute::Int<N>, cute::Int<K>>;
   using ClusterShape = cute::Shape<cute::Int<A>, cute::Int<B>, cute::Int<C>>;
-  using Cutlass3xW4A8Gemm = cutlass_3x_w4a8_group_gemm<TileShape, ClusterShape, KernelSchedule, EpilogueSchedule>;
+  using Cutlass3xW4A8Gemm =
+      cutlass_3x_w4a8_group_gemm<TileShape, ClusterShape, KernelSchedule, EpilogueSchedule, ScalePackAlignment>;
 };
 
 template <int M, int N, int K, int A, int B, int C>
 using SM90_PP = SM90W4A8Config<M, N, K, A, B, C, Sched::PP>;
 
-template <int M, int N, int K, int A, int B, int C>
-using SM90_CO = SM90W4A8Config<M, N, K, A, B, C, Sched::CO>;
+template <int M, int N, int K, int A, int B, int C, int ScalePackAlignment = K / 128>
+using SM90_CO = SM90W4A8Config<M, N, K, A, B, C, Sched::CO, ScalePackAlignment>;
 
 template <typename Config>
 inline void invoke_gemm(
@@ -231,6 +236,9 @@ void dispatch_w4a8_moe_mm_sm90(
       } else if (m <= 1024) {
         // Decode: large batch or small prefill
         INVOKE_GEMM_WITH_CONFIG((SM90_CO<128, 32, 512, 1, 1, 1>));
+      } else if (a_tensors.dim() == 2 && n == 2048 && k == 4096) {
+        // Shorter K tiles improve gate/up prefill while retaining the packed scales.
+        INVOKE_GEMM_WITH_CONFIG((SM90_CO<128, 80, 256, 1, 1, 1, 4>));
       } else {
         // Prefill: large sequence length - prefer larger cluster
         INVOKE_GEMM_WITH_CONFIG((SM90_CO<128, 64, 512, 1, 1, 1>));
