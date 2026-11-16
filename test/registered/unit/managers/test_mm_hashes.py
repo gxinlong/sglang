@@ -4,6 +4,7 @@ import asyncio
 import pickle
 import threading
 import unittest
+from array import array
 from unittest.mock import patch
 
 import numpy as np
@@ -12,9 +13,17 @@ import torch
 from sglang.srt.environ import envs
 from sglang.srt.managers.io_struct import GenerateReqInput
 from sglang.srt.managers.mm_utils import hash_feature_digest
-from sglang.srt.managers.req_types import MM_PAD_SHIFT_VALUE, MultimodalDataItem
+from sglang.srt.managers.req_types import (
+    MM_PAD_SHIFT_VALUE,
+    MultimodalDataItem,
+    MultimodalInputs,
+)
+from sglang.srt.managers.schedule_batch import Req
+from sglang.srt.mem_cache.base_prefix_cache import InsertParams, MatchPrefixParams
+from sglang.srt.mem_cache.radix_cache import RadixCache, RadixKey
 from sglang.srt.multimodal.modality import Modality
 from sglang.srt.multimodal.processors.hash_executor import MultimodalHashExecutor
+from sglang.srt.sampling.sampling_params import SamplingParams
 from sglang.test.ci.ci_register import register_cpu_ci
 from sglang.test.test_utils import CustomTestCase
 
@@ -22,6 +31,63 @@ register_cpu_ci(est_time=11, suite="base-a-test-cpu")
 
 
 class TestMmHashesContract(CustomTestCase):
+    def test_kv_namespace_opt_out_preserves_media_and_user_boundaries(self):
+        """The opt-out shares text across media but still honors pads and user salts."""
+        for disabled in (False, True):
+            for page_size in (1, 16, 64):
+                with self.subTest(disabled=disabled, page_size=page_size):
+                    text_len = media_len = 2 * page_size
+                    items = [
+                        MultimodalDataItem(
+                            modality=Modality.IMAGE,
+                            feature=feature,
+                            offsets=[(text_len, text_len + media_len - 1)],
+                        )
+                        for feature in (torch.zeros(8), torch.ones(8))
+                    ]
+                    for item in items:
+                        item.set_pad_value()
+                    a, b = items
+                    keys = []
+                    with envs.SGLANG_DISABLE_MM_KV_CACHE_NAMESPACE.override(disabled):
+                        for index, (item, salt) in enumerate(
+                            (
+                                (a, "tenant-a"),
+                                (b, "tenant-a"),
+                                (b, "tenant-b"),
+                                (a, "tenant-a"),
+                            )
+                        ):
+                            req = Req(
+                                rid=str(index),
+                                origin_input_text=None,
+                                origin_input_ids=[1] * text_len
+                                + item.padding_sequence(media_len)
+                                + [2] * page_size,
+                                sampling_params=SamplingParams(),
+                                cache_salt=salt,
+                            )
+                            req.extend_image_inputs(MultimodalInputs(mm_items=[item]))
+                            req.bind_multimodal_cache_namespace()
+                            keys.append(
+                                RadixKey(
+                                    array("q", req.origin_input_ids),
+                                    cache_salt=req.cache_salt,
+                                )
+                            )
+                    cache = RadixCache.create_simulated(page_size=page_size)
+                    cache.insert(
+                        InsertParams(key=keys[0], value=torch.arange(len(keys[0])))
+                    )
+                    expected_hits = (text_len if disabled else 0, 0, len(keys[0]))
+                    for key, expected in zip(keys[1:], expected_hits):
+                        self.assertEqual(
+                            cache.match_prefix(
+                                MatchPrefixParams(key=key)
+                            ).device_prefix_len,
+                            expected,
+                        )
+
     def test_batched_hashes_follow_each_request(self):
         req = GenerateReqInput(
             text=["one", "two"],

@@ -1017,6 +1017,9 @@ class Req(ReqDllmMixin):
         to the ordered media identities. This deliberately gives up text-prefix
         sharing across different media while preserving same-media reuse.
         """
+        if envs.SGLANG_DISABLE_MM_KV_CACHE_NAMESPACE.get():
+            self.cache_salt = self._user_cache_salt
+            return
         if self.multimodal_inputs is not None and self.multimodal_inputs.mm_items:
             identities = tuple(
                 item.cache_key for item in self.multimodal_inputs.mm_items
