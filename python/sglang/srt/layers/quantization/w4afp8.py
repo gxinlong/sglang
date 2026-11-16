@@ -87,6 +87,9 @@ class W4AFp8Config(QuantizationConfig):
             is_checkpoint_w4afp8_serialized=is_checkpoint_w4afp8_serialized,
             linear_activation_scheme=linear_activation_scheme,
             moe_activation_scheme=moe_activation_scheme,
+            ignored_layers=cls.get_from_keys_or(
+                config, ["ignored_layers", "ignore", "modules_to_not_convert"], None
+            ),
             weight_block_size=weight_block_size,
         )
 

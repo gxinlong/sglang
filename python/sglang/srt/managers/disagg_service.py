@@ -19,6 +19,10 @@ def start_disagg_service():
     disagg_mode = DisaggregationMode(get_disagg().disaggregation_mode)
     transfer_backend = TransferBackend(get_disagg().disaggregation_transfer_backend)
 
+    # Fake transfers complete locally and have no bootstrap server class.
+    if transfer_backend == TransferBackend.FAKE:
+        return None
+
     # With role switching, run bootstrap on every instance (not just prefill) so
     # one flipped to prefill already has it; it isn't rebuilt on flip.
     start_bootstrap = disagg_mode == DisaggregationMode.PREFILL or (

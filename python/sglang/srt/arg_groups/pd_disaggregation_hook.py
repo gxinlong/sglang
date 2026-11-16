@@ -143,9 +143,11 @@ def handle_pd_disaggregation(server_args: ServerArgs) -> None:
             )
 
     elif cfg.disaggregation_mode == "prefill":
-        assert cfg.disaggregation_transfer_backend != "fake", (
-            "Prefill server does not support 'fake' as the transfer backend"
-        )
+        if cfg.disaggregation_transfer_backend == "fake":
+            logger.warning(
+                "PD prefill is using the fake transfer backend: KV/state transfer "
+                "will complete locally without a decode peer or bootstrap server."
+            )
 
         if envs.SGLANG_RUST_SERVER.get():
             _alias_bootstrap_port_to_api_port(server_args)

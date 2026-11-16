@@ -1,18 +1,23 @@
 import time
 import unittest
-from unittest.mock import MagicMock
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 import numpy as np
 
+from sglang.srt.arg_groups.pd_disaggregation_hook import handle_pd_disaggregation
 from sglang.srt.disaggregation.base.conn import KVArgs, KVPoll
 from sglang.srt.disaggregation.fake.conn import FakeKVManager, FakeKVSender
 from sglang.srt.disaggregation.mode import DisaggregationMode
+from sglang.srt.managers.disagg_service import start_disagg_service
+from sglang.srt.runtime_context import get_context, get_server_args
 from sglang.test.ci.ci_register import register_cpu_ci
+from sglang.test.test_utils import CustomTestCase
 
 register_cpu_ci(est_time=9, suite="base-a-test-cpu")
 
 
-class TestFakeKVSender(unittest.TestCase):
+class TestFakeKVSender(CustomTestCase):
     """A FakeKVSender whose send() never comes must not pin the prefill
     inflight queue forever, and a healthy request must never be failed early."""
 
@@ -108,6 +113,40 @@ class TestFakeKVSender(unittest.TestCase):
         for _ in range(100):
             self.assertEqual(self.sender.poll(), KVPoll.WaitingForInput)
         self.assertIsNone(self.sender.waiting_since)
+
+
+class TestFakePrefillBackend(CustomTestCase):
+    """Fake prefill must start without a Decode peer or bootstrap service."""
+
+    def test_prefill_fake_is_allowed(self):
+        with get_context().override_server_args(
+            disaggregation_mode="prefill",
+            disaggregation_transfer_backend="fake",
+        ):
+            handle_pd_disaggregation(get_server_args())
+
+    def test_fake_prefill_skips_bootstrap(self):
+        with get_context().override_server_args(
+            disaggregation_mode="prefill",
+            disaggregation_transfer_backend="fake",
+        ):
+            self.assertIsNone(start_disagg_service())
+
+    def test_real_prefill_keeps_bootstrap(self):
+        with (
+            get_context().override_server_args(
+                disaggregation_mode="prefill",
+                disaggregation_transfer_backend="mooncake",
+                host="127.0.0.1",
+                disaggregation_bootstrap_port=8998,
+            ),
+            patch(
+                "sglang.srt.managers.disagg_service.get_kv_class",
+                return_value=SimpleNamespace,
+            ),
+        ):
+            server = start_disagg_service()
+            self.assertEqual((server.host, server.port), ("127.0.0.1", 8998))
 
 
 if __name__ == "__main__":

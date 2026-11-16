@@ -93,6 +93,46 @@ class TestW4AFp8CheckpointSchema(CustomTestCase):
         with self.assertRaises(ValueError):
             _W4AFp8CheckpointWeightSchema(group_size=weight_config["group_size"])
 
+    def test_ignored_small_projection_stays_bf16(self):
+        """Qwen3.5 BA projections are 64-wide and cannot use 128-row FP8 blocks."""
+        from sglang.srt.layers.linear import MergedColumnParallelLinear
+        from sglang.srt.layers.quantization.w4afp8 import W4AFp8Config
+        from sglang.srt.runtime_context import get_context
+
+        for key in ("ignore", "ignored_layers", "modules_to_not_convert"):
+            for config_type in (W4AFp8Config, HummingConfig):
+                with (
+                    self.subTest(key=key, backend=config_type.__name__),
+                    get_context().override_server_args(device="cpu"),
+                ):
+                    config = config_type.from_config(
+                        {
+                            "quant_method": "w4afp8",
+                            key: ["linear_attn.in_proj_ba"],
+                        }
+                    )
+                    layer = MergedColumnParallelLinear(
+                        128,
+                        [64, 64],
+                        bias=False,
+                        params_dtype=torch.bfloat16,
+                        quant_config=config,
+                        prefix="model.layers.0.linear_attn.in_proj_ba",
+                        parallel_group="replicated",
+                    )
+                    self.assertEqual(layer.weight.dtype, torch.bfloat16)
+                    self.assertEqual(tuple(layer.weight.shape), (128, 128))
+                    with self.assertRaisesRegex(ValueError, "not divisible"):
+                        MergedColumnParallelLinear(
+                            128,
+                            [64, 64],
+                            bias=False,
+                            params_dtype=torch.bfloat16,
+                            quant_config=config,
+                            prefix="model.layers.0.non_ignored_proj",
+                            parallel_group="replicated",
+                        )
+
     def test_config_carries_declared_weight_block_size(self):
         """Checkpoint-declared block geometry must survive config translation.
 
