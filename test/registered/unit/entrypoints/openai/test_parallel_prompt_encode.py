@@ -280,6 +280,30 @@ class TestSafePipelineIdsAreIdentical(_EncodeCase):
         )
         self.assertIn(ppe._parallel_ok, (True, False))
 
+    def test_fastokens_post_processor_keeps_parallel_prompt_ids(self):
+        """Long prompts must not fail on fastokens' native post-processor API."""
+        pytest.importorskip("fastokens")
+        from sglang.srt.hf_transformers.tokenizer import _shim_fastokens_backend
+
+        text = "<|user|>hello world 中文文本\n<|assistant|>the quick brown fox\n" * 300
+        for mutate in (
+            lambda b: setattr(b, "post_processor", processors.ByteLevel()),
+            _post_processor_adds_bos,
+        ):
+            with self.subTest(post_processor=mutate):
+                reference = _tokenizer(mutate)
+                tokenizer = _shim_fastokens_backend(_tokenizer(mutate))
+                self.assertIsNotNone(tokenizer)
+                with unittest.mock.patch.object(
+                    ppe, "split_prompt", wraps=ppe.split_prompt
+                ) as split:
+                    for kwargs in _ALL_KWARGS:
+                        self.assertEqual(
+                            ppe.parallel_prompt_encode(tokenizer, text, kwargs),
+                            reference.encode(text, **kwargs),
+                        )
+                self.assertGreater(split.call_count, 0)
+
     def _run_probe(self, process_cpu, thread_cpu):
         ppe._parallel_ok = None
         text = "hello world, this is a test\n" * 4000
