@@ -53,6 +53,7 @@ logger = logging.getLogger(__name__)
 @dataclass(kw_only=True)
 class SchedulerProfilerManager:
     get_forward_ct: Callable[[], int]
+    get_model: Optional[Callable] = None
     # Taken at construction: a batch can stop profiling while a scoped
     # override has moved the TP group.
     dp_tp_cpu_group: Any = field(init=False)
@@ -100,8 +101,26 @@ class SchedulerProfilerManager:
         profile_prefix: str = "",
         detailed_annotations: bool = False,
         profile_stages: Optional[List[str]] = None,
+        record_kernel_shapes: bool = False,
     ) -> ProfileReqOutput:
+        if record_kernel_shapes:
+            if torch.version.cuda is None or (
+                activities is not None
+                and (not {"CPU", "GPU"}.issubset(activities) or "RPD" in activities)
+            ):
+                return ProfileReqOutput(
+                    success=False,
+                    message="Kernel shape capture requires CUDA and both CPU and GPU activities.",
+                )
+            record_shapes = True
         if envs.SGLANG_PROFILE_V2.get():
+            if record_kernel_shapes and (
+                not profile_by_stage or merge_profiles or start_step is not None
+            ):
+                return ProfileReqOutput(
+                    success=False,
+                    message="Profiler V2 kernel shape capture requires profile_by_stage=true, merge_profiles=false, and no start_step.",
+                )
             self.detailed_annotations = detailed_annotations
             return self._profile_manager.configure(
                 output_dir=output_dir,
@@ -116,6 +135,8 @@ class SchedulerProfilerManager:
                 profile_prefix=profile_prefix,
                 profile_stages=profile_stages,
                 detailed_annotations=detailed_annotations,
+                record_kernel_shapes=record_kernel_shapes,
+                get_model=self.get_model,
             )
 
         if self.profile_in_progress:
@@ -135,6 +156,7 @@ class SchedulerProfilerManager:
         self.torch_profiler_output_dir = Path(output_dir).expanduser()
         self.torch_profiler_with_stack = with_stack
         self.torch_profiler_record_shapes = record_shapes
+        self.record_kernel_shapes = record_kernel_shapes
         self.profiler_activities = activities
         self.profile_id = profile_id
         self.profile_prefix = profile_prefix
@@ -262,6 +284,14 @@ class SchedulerProfilerManager:
                     )
                 ),
             )
+            if self.record_kernel_shapes:
+                from sglang.srt.observability.kernel_shape_profiler import (
+                    with_kernel_shapes,
+                )
+
+                self.torch_profiler = with_kernel_shapes(
+                    self.torch_profiler, self.get_model
+                )
             try:
                 self.torch_profiler.start()
             except RuntimeError as e:
@@ -392,7 +422,31 @@ class SchedulerProfilerManager:
             if get_device().gpu_id == get_device().base_gpu_id:
                 torch.cuda.cudart().cudaProfilerStop()
 
-        merge_message = self._merge_profile_traces()
+        shape_error = getattr(self.torch_profiler, "error", None)
+        if shape_error:
+            merge_message = f" {shape_error}"
+        elif self.record_kernel_shapes and self.merge_profiles:
+            # PP control messages can reach the next stage only after this
+            # handler returns. Rendezvous through atomically published files.
+            from sglang.srt.observability.kernel_shape_merge import publish_rank_trace
+
+            parallel = get_parallel()
+            replicas = parallel.num_dp_ranks // parallel.attn_dp_size
+            try:
+                merged = publish_rank_trace(
+                    self.torch_profiler_output_dir / filename,
+                    self.kernel_shape_merge_id + stage_suffix,
+                    parallel.tp_size * parallel.pp_size * replicas,
+                    f"merged-{stage_prefix}{self.profile_id}{stage_suffix}.trace.json.gz",
+                )
+                merge_message = f" Merged trace: {merged}" if merged else ""
+            except Exception:
+                logger.exception("Could not merge kernel shape traces")
+                merge_message = (
+                    " Kernel shape merge failed; individual rank traces are available."
+                )
+        else:
+            merge_message = self._merge_profile_traces()
 
         logger.info(
             "Profiling done. Traces are saved to: %s%s",
@@ -408,7 +462,9 @@ class SchedulerProfilerManager:
         self.profiler_start_forward_ct = None
 
         self._apply_detailed_annotations(False)
-        return ProfileReqOutput(success=True, message=f"Succeeded.{merge_message}")
+        return ProfileReqOutput(
+            success=not shape_error, message=shape_error or f"Succeeded.{merge_message}"
+        )
 
     def _profile_batch_predicate(self, batch: ScheduleBatch):
         if envs.SGLANG_PROFILE_V2.get():
@@ -458,35 +514,28 @@ class SchedulerProfilerManager:
 
     def _profile(self, recv_req: ProfileReq):
         if recv_req.req_type == ProfileReqType.START_PROFILE:
+            result = self._init_profile(
+                recv_req.output_dir,
+                recv_req.start_step,
+                recv_req.num_steps,
+                recv_req.activities,
+                recv_req.with_stack,
+                recv_req.record_shapes,
+                recv_req.profile_by_stage,
+                recv_req.profile_id,
+                recv_req.merge_profiles,
+                recv_req.profile_prefix,
+                recv_req.detailed_annotations,
+                recv_req.profile_stages,
+                record_kernel_shapes=recv_req.record_kernel_shapes,
+            )
+            if not result.success:
+                return result
+            self.kernel_shape_merge_id = (
+                recv_req.kernel_shape_merge_id or recv_req.profile_id
+            )
             if recv_req.profile_by_stage or recv_req.start_step:
-                return self._init_profile(
-                    recv_req.output_dir,
-                    recv_req.start_step,
-                    recv_req.num_steps,
-                    recv_req.activities,
-                    recv_req.with_stack,
-                    recv_req.record_shapes,
-                    recv_req.profile_by_stage,
-                    recv_req.profile_id,
-                    recv_req.merge_profiles,
-                    recv_req.profile_prefix,
-                    recv_req.detailed_annotations,
-                    recv_req.profile_stages,
-                )
-            else:
-                self._init_profile(
-                    recv_req.output_dir,
-                    recv_req.start_step,
-                    recv_req.num_steps,
-                    recv_req.activities,
-                    recv_req.with_stack,
-                    recv_req.record_shapes,
-                    recv_req.profile_by_stage,
-                    recv_req.profile_id,
-                    recv_req.merge_profiles,
-                    recv_req.profile_prefix,
-                    recv_req.detailed_annotations,
-                )
-                return self._start_profile()
+                return result
+            return self._start_profile()
         else:
             return self._stop_profile()

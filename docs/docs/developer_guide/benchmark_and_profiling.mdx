@@ -263,6 +263,30 @@ curl -X POST http://127.0.0.1:30000/start_profile \
 
 The annotations only appear when profiling is active with `detailed_annotations` enabled, so they add no overhead on the normal serving path. The behavior is identical in eager and CUDA graph modes. When viewing the trace (see [View traces](#view-traces)), the augmented `step[...]` markers appear on the GPU stream alongside the kernels for each step.
 
+#### Inspect tensor shapes on CUDA kernel slices
+
+With an NVIDIA CUDA server running and requests in flight, capture a short profile:
+
+```bash Command
+python -m sglang.profiler --url http://127.0.0.1:30000 \
+  --num-steps 5 --record-kernel-shapes --output-dir /tmp/profiles
+```
+
+You can also set `"record_kernel_shapes": true` on `/start_profile`. The option defaults to false and requires both CPU and GPU activities. It enables native operator shape recording for this capture. Each rank annotates its own trace before any merge.
+
+Open the exported trace in Perfetto, select a GPU kernel, and expand **Args → sglang_shape**. Read `input_shapes` and `input_types` together with `shape_source_op` and `shape_provenance`:
+
+- `triton_launch_input` identifies named tensor arguments at a matching Triton launch.
+- `operator_input`, `launch_operator_input`, and `enclosing_operator_input` describe the associated CPU operator's inputs. A fused operator can launch several kernels with different internal layouts.
+- `wrapper_input`, `module_input`, and `triton_call_context` describe the enclosing call. Supported W4A8 CUTLASS calls additionally report `expert_token_splits`, `gemm_N`, and `gemm_K` when the runtime problem descriptors validate.
+- `unresolved` means the trace contains insufficient evidence, including CUDA graph replay without individual launches.
+
+With profiler V2, use `--profile-by-stage` and open the individual rank files. The default profiler also supports `--merge-profiles` on a shared output directory.
+
+Kernel shape profiles default to collecting shapes without Python stacks. Add `--with-stack` or send `with_stack: true` to collect both.
+
+Shape capture adds CPU hooks, extra trace events and export time. Instrumented grouped GEMMs also copy their small problem descriptors on the GPU and read them back after profiling stops.
+
 #### Using `/stop_profile` endpoint
 
 The `/stop_profile` endpoint stops an ongoing profiling session and saves the trace file.

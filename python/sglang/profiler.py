@@ -27,6 +27,8 @@ def run_profile(
     merge_profiles: bool = False,
     profile_prefix: Optional[str] = None,
     start_step: Optional[int] = None,
+    record_kernel_shapes: bool = False,
+    with_stack: Optional[bool] = None,
 ) -> str:
     if output_dir is None:
         output_dir = PROFILER_DIR
@@ -58,6 +60,10 @@ def run_profile(
         "merge_profiles": merge_profiles,
         "profile_prefix": profile_prefix,
     }
+    if with_stack is not None:
+        json_data["with_stack"] = with_stack
+    if record_kernel_shapes:
+        json_data["record_kernel_shapes"] = True
     if start_step is not None:
         json_data["start_step"] = str(start_step)
 
@@ -136,6 +142,18 @@ if __name__ == "__main__":
         help="Whether to merge profiles from all ranks into a single trace file",
     )
 
+    parser.add_argument(
+        "--record-kernel-shapes",
+        action="store_true",
+        help="Annotate CUDA kernel events with tensor shapes, dtypes and their source.",
+    )
+    parser.add_argument(
+        "--with-stack",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Collect Python call stacks as well (off by default for kernel shape profiles).",
+    )
+
     args = parser.parse_args()
     activities = []
     if args.cpu:
@@ -155,4 +173,6 @@ if __name__ == "__main__":
         profile_by_stage=args.profile_by_stage,
         profile_prefix=args.profile_prefix,
         merge_profiles=args.merge_profiles,
+        record_kernel_shapes=args.record_kernel_shapes,
+        with_stack=args.with_stack,
     )

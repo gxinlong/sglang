@@ -2630,6 +2630,10 @@ class ProfileReq(BaseReq, kw_only=True):
     with_stack: Optional[bool] = None
     # Whether to save information about operator’s input shapes.
     record_shapes: Optional[bool] = None
+    # Attach observed tensor shapes/dtypes and their source to CUDA kernel events.
+    record_kernel_shapes: bool = False
+    # Assigned by the tokenizer for rank rendezvous across a single capture.
+    kernel_shape_merge_id: Optional[str] = None
     profile_id: Optional[str] = None
     # Merge profiles from all ranks into a single trace
     merge_profiles: bool = False

@@ -2503,6 +2503,7 @@ class Scheduler(
     def init_profiler(self) -> None:
         self.profiler_manager = SchedulerProfilerManager(
             get_forward_ct=lambda: self.forward_ct,
+            get_model=lambda: self.tp_worker.model_runner.model,
         )
 
     def init_weight_updater(self) -> None:

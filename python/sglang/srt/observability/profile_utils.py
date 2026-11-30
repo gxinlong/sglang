@@ -105,6 +105,8 @@ class ProfileManager:
         profile_prefix: str,
         profile_stages: Optional[List[str]] = None,
         detailed_annotations: bool = False,
+        record_kernel_shapes: bool = False,
+        get_model=None,
     ):
         self.detailed_annotations = detailed_annotations
         # not supported yet
@@ -123,6 +125,8 @@ class ProfileManager:
             activities=activities,
             with_stack=with_stack,
             record_shapes=record_shapes,
+            record_kernel_shapes=record_kernel_shapes,
+            get_model=get_model,
             output_dir=output_dir,
             output_prefix=profile_prefix,
             profile_id=profile_id,
@@ -245,7 +249,14 @@ class _StageBasedTrigger:
 
 class _ProfilerBase(ABC):
     @staticmethod
-    def create(activities, with_stack, record_shapes, **kwargs):
+    def create(
+        activities,
+        with_stack,
+        record_shapes,
+        record_kernel_shapes=False,
+        get_model=None,
+        **kwargs,
+    ):
         inners = []
         if current_platform.is_out_of_tree():
             if current_platform.get_torch_profiler_activity_str() in activities:
@@ -264,6 +275,8 @@ class _ProfilerBase(ABC):
                     activities=activities,
                     with_stack=with_stack,
                     record_shapes=record_shapes,
+                    record_kernel_shapes=record_kernel_shapes,
+                    get_model=get_model,
                 )
             )
         if "MEM" in activities:
@@ -314,10 +327,20 @@ class _ProfilerConcreteBase(_ProfilerBase):
 
 
 class _ProfilerTorch(_ProfilerConcreteBase):
-    def __init__(self, with_stack: bool, record_shapes: bool, activities, **kwargs):
+    def __init__(
+        self,
+        with_stack: bool,
+        record_shapes: bool,
+        activities,
+        record_kernel_shapes=False,
+        get_model=None,
+        **kwargs,
+    ):
         super().__init__(**kwargs)
         self.with_stack = with_stack
         self.record_shapes = record_shapes
+        self.record_kernel_shapes = record_kernel_shapes
+        self.get_model = get_model
         self.activities = activities
 
     def start(self):
@@ -347,6 +370,14 @@ class _ProfilerTorch(_ProfilerConcreteBase):
                 else torch_npu.profiler.tensorboard_trace_handler(self.output_dir)
             ),
         )
+        if self.record_kernel_shapes:
+            from sglang.srt.observability.kernel_shape_profiler import (
+                with_kernel_shapes,
+            )
+
+            self.torch_profiler = with_kernel_shapes(
+                self.torch_profiler, self.get_model
+            )
         self.torch_profiler.start()
 
     def stop(self):

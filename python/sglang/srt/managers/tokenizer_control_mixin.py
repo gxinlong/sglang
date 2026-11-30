@@ -411,6 +411,10 @@ class TokenizerControlMixin:
         req = req or ProfileReq()
         req.req_type = ProfileReqType.START_PROFILE
         current_platform.apply_profile_request_defaults(req)
+        # Kernel correlation uses launch IDs and scope intervals. Python stack
+        # collection is independent and can be expensive for repeated captures.
+        if req.record_kernel_shapes and req.with_stack is None:
+            req.with_stack = False
         env_with_stack: bool = get_bool_env_var("SGLANG_PROFILE_WITH_STACK", "true")
         req.with_stack = (
             False if req.with_stack is False or env_with_stack is False else True
@@ -419,6 +423,10 @@ class TokenizerControlMixin:
             "SGLANG_PROFILE_RECORD_SHAPES", "true"
         )
         req.record_shapes = (req.record_shapes is not False) and env_record_shapes
+        if req.merge_profiles and req.record_kernel_shapes:
+            from uuid import uuid4
+
+            req.kernel_shape_merge_id = uuid4().hex
         req.profile_id = req.profile_id or str(time.time())
         return await self._execute_profile(req)
 
