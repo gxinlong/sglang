@@ -1,0 +1,85 @@
+{
+  "variant": "default",
+  "correctness": {
+    "cases": [
+      {
+        "seed": 20261206,
+        "kv_len": 68416,
+        "layout": "sequential",
+        "values": "normal",
+        "bitwise_checks": 6
+      }
+    ],
+    "live_metadata_cache_checks": 3,
+    "total_bitwise_checks": 9
+  },
+  "library": "/root/.cache/sglang/fa3_opt/6e50e771965b28d57bab9f64/kernel.so",
+  "binary_sha256": "610eba4b411917e2e75260451e23d99f4786a7aee8a9926a6033b5d4be042a8e",
+  "benchmark": {
+    "records": [
+      {
+        "round": 0,
+        "backend": "baseline",
+        "event_ms": 9.152987060546875,
+        "wall_ms": 9.154704213142395
+      },
+      {
+        "round": 0,
+        "backend": "candidate",
+        "event_ms": 7.184862670898437,
+        "wall_ms": 7.185506746172905
+      },
+      {
+        "round": 0,
+        "backend": "candidate",
+        "event_ms": 7.236000366210938,
+        "wall_ms": 7.236984595656395
+      },
+      {
+        "round": 0,
+        "backend": "baseline",
+        "event_ms": 9.14731689453125,
+        "wall_ms": 9.148257747292519
+      },
+      {
+        "round": 1,
+        "backend": "baseline",
+        "event_ms": 9.165714721679688,
+        "wall_ms": 9.166695699095726
+      },
+      {
+        "round": 1,
+        "backend": "candidate",
+        "event_ms": 7.418137817382813,
+        "wall_ms": 7.419372200965881
+      },
+      {
+        "round": 1,
+        "backend": "candidate",
+        "event_ms": 7.435247192382812,
+        "wall_ms": 7.436613030731678
+      },
+      {
+        "round": 1,
+        "backend": "baseline",
+        "event_ms": 9.206416625976562,
+        "wall_ms": 9.207400940358639
+      }
+    ],
+    "occupancy": {
+      "samples": 143,
+      "foreign": [],
+      "errors": []
+    },
+    "summary": {
+      "baseline": {
+        "event_ms": 9.168108825683595,
+        "wall_ms": 9.16926464997232
+      },
+      "candidate": {
+        "event_ms": 7.31856201171875,
+        "wall_ms": 7.319619143381715
+      }
+    }
+  }
+}

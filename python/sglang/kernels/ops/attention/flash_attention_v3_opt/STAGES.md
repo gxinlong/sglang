@@ -11,3 +11,9 @@ The in-tree entrypoint passed 9 bitwise GPU checks, including output ownership, 
 Gather current paged K and column-major V on every call, enable the existing M128/N128 two-stage overlapped mainloop, and disable GQA packing. The three V-column-major stride-type repairs are included. Inactive KV slots are zeroed without reading invalid inactive pages. Historical screen: 7.634 ms versus 9.067 ms installed; no benchmark preparation is cached across replays.
 
 Migrated build: 9 bitwise checks passed. Complete-call Graph Event time: installed 9.148868 ms, candidate 7.783210 ms (14.93% less time in this paired window). Build hash and block records: `validation/02-dense.json`.
+
+## 03 — Warp-wide exact identity rescale skip
+
+When every row in a warp has scale exactly one, skip the output-accumulator multiplication. Retain the original rescale for every other value; no approximation threshold is introduced. This historical intermediate reached about 79.52% Tensor activity.
+
+Migrated build: 9 bitwise checks passed. Complete-call Graph Event time: installed 9.168109 ms, candidate 7.318562 ms (20.17% less time in this paired window). Build hash and block records: `validation/03-warp-rescale.json`.
