@@ -1,0 +1,6 @@
+{
+  "path": "/opt/sglang-cu130/lib/python3.12/site-packages/sgl_kernel/flash_ops.abi3.so",
+  "sha256": "ad3e5fd4298d9e3b2e6bc0e41bab5350be0761220ba751cce5a8f38b5af59c15",
+  "sgl_attn_revision": "141fa063d57c27d77af3aa8adf1b69330dc2bc10",
+  "cutlass_revision": "57e3cfb47a2d9e0d46eb6335c3dc411498efa198"
+}

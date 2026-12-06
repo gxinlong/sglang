@@ -1,0 +1,78 @@
+{
+  "default": {
+    "samples": [
+      {
+        "gpu__time_duration.sum": 6866848.0,
+        "sm__cycles_elapsed.avg": 9844798.045454545,
+        "sm__cycles_elapsed.avg.per_second": 1433670593.1825702,
+        "dram__cycles_elapsed.avg.per_second": 2618989789.784192,
+        "sm__pipe_tensor_cycles_active.avg.pct_of_peak_sustained_elapsed": 83.83680480904212
+      },
+      {
+        "gpu__time_duration.sum": 6856800.0,
+        "sm__cycles_elapsed.avg": 9827999.242424242,
+        "sm__cycles_elapsed.avg.per_second": 1433321555.597982,
+        "dram__cycles_elapsed.avg.per_second": 2618989616.147474,
+        "sm__pipe_tensor_cycles_active.avg.pct_of_peak_sustained_elapsed": 83.98010538690518
+      },
+      {
+        "gpu__time_duration.sum": 6936672.0,
+        "sm__cycles_elapsed.avg": 9853366.803030303,
+        "sm__cycles_elapsed.avg.per_second": 1420474660.3313956,
+        "dram__cycles_elapsed.avg.per_second": 2618979476.036924,
+        "sm__pipe_tensor_cycles_active.avg.pct_of_peak_sustained_elapsed": 83.7638980279697
+      }
+    ],
+    "harness": {
+      "variant": "default",
+      "library": "/root/.cache/sglang/fa3_opt/10eced8f1a0c9dd426d1403c/kernel.so",
+      "occupancy": {
+        "samples": 28,
+        "foreign": [],
+        "errors": []
+      },
+      "correctness": "bitwise"
+    },
+    "mean_ms": 6.886773333333333,
+    "mean_tensor_pct": 83.86026940797234,
+    "mean_sm_cycles": 9842054.696969697
+  },
+  "ncu": {
+    "samples": [
+      {
+        "gpu__time_duration.sum": 6686400.0,
+        "sm__cycles_elapsed.avg": 9685955.696969697,
+        "sm__cycles_elapsed.avg.per_second": 1448605482.3177938,
+        "dram__cycles_elapsed.avg.per_second": 2618982531.7061496,
+        "sm__pipe_tensor_cycles_active.avg.pct_of_peak_sustained_elapsed": 85.21166500683348
+      },
+      {
+        "gpu__time_duration.sum": 6697248.0,
+        "sm__cycles_elapsed.avg": 9678153.924242424,
+        "sm__cycles_elapsed.avg.per_second": 1445094152.7389195,
+        "dram__cycles_elapsed.avg.per_second": 2618981408.483007,
+        "sm__pipe_tensor_cycles_active.avg.pct_of_peak_sustained_elapsed": 85.28035600403187
+      },
+      {
+        "gpu__time_duration.sum": 6700992.0,
+        "sm__cycles_elapsed.avg": 9681402.712121213,
+        "sm__cycles_elapsed.avg.per_second": 1444771566.9741454,
+        "dram__cycles_elapsed.avg.per_second": 2618975578.541207,
+        "sm__pipe_tensor_cycles_active.avg.pct_of_peak_sustained_elapsed": 85.25173847874933
+      }
+    ],
+    "harness": {
+      "variant": "ncu",
+      "library": "/root/.cache/sglang/fa3_opt/1bb8bb18e7cd03cf76481afd/kernel.so",
+      "occupancy": {
+        "samples": 24,
+        "foreign": [],
+        "errors": []
+      },
+      "correctness": "bitwise"
+    },
+    "mean_ms": 6.69488,
+    "mean_tensor_pct": 85.24791982987156,
+    "mean_sm_cycles": 9681837.444444444
+  }
+}

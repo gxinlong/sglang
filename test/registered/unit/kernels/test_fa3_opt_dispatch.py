@@ -10,7 +10,7 @@ from sglang.kernels.ops.attention import flash_attention as original
 from sglang.kernels.ops.attention import flash_attention_v3_opt as opt
 from sglang.test.ci.ci_register import register_cpu_ci
 
-register_cpu_ci(est_time=2, suite="base-a-test-cpu")
+register_cpu_ci(est_time=10, suite="base-a-test-cpu")
 
 
 def test_replacement_accepts_existing_signature():
@@ -47,6 +47,12 @@ def test_prepared_rejects_unsupported_contract_without_loading(monkeypatch):
     with pytest.raises(ValueError, match="outside"):
         opt.PreparedFA3(q=q, k_cache=q, v_cache=q)
     load.assert_not_called()
+
+
+def test_variants_have_distinct_native_caches():
+    assert opt.artifact_path("default") != opt.artifact_path("ncu")
+    with pytest.raises(ValueError, match="Unknown"):
+        opt.artifact_path("invalid")
 
 
 if __name__ == "__main__":

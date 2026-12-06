@@ -85,3 +85,20 @@ The separate NCU metric is Tensor-pipeline active cycles, not logical-FLOP MFU.
 No 90% or sub-5-ms claim is made. Upstream copyright/license text is retained in
 `native/`; full source snapshots, compiler commands and binary hashes accompany
 cache builds.
+
+## NCU-oriented scheduler variant
+
+The default retains the scheduler barrier and is the sustained-throughput choice.
+The `ncu` variant disables it: the original measured Tensor activity was 85.25%,
+but the direct continuous-Graph comparison was 0.86% slower than the default.
+Keep this algorithmic result distinct from an end-to-end performance win.
+
+```bash
+python python/sglang/kernels/ops/attention/flash_attention_v3_opt/build.py --variant ncu
+python test/manual/kernels/test_fa3_opt.py --variant ncu --full --bench-rounds 2 \
+  --output /tmp/fa3-opt-ncu-variant.json
+```
+
+Use `flash_attn_with_kvcache(**inputs, variant="ncu")`, or pass `variant="ncu"`
+to `PreparedFA3`. Both variants have separate content-addressed native libraries.
+Neither rebuilds or replaces the installed sgl-kernel wheel.

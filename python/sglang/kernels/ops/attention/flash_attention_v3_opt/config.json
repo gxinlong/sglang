@@ -1,1 +1,1 @@
-{"stage": "shared-p-u16", "dense_repack": true, "pack_gqa": false}
+{"stage": "shared-p-with-ncu-variant", "dense_repack": true, "pack_gqa": false}

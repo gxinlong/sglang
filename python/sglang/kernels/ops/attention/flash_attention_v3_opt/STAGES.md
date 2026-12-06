@@ -29,3 +29,17 @@ Migrated build: 9 bitwise checks passed. Complete-call Graph Event time: install
 Switch PV from register/shared to shared/shared, use UniversalCopy<uint16_t> for P, and omit the RS-only FP8 register permutation. Keep the async-proxy fence and synchronization. This is the sustained-throughput choice; historical full NCU Tensor activity was 83.89%. The rebuilt in-tree API is checked on all 11 cases, including arbitrary pages and causal boundaries.
 
 Migrated build: 69 bitwise checks passed. Complete-call Graph Event time: installed 9.152071 ms, candidate 7.000094 ms (23.51% less time in this paired window). Build hash and block records: `validation/05-shared-p.json`.
+
+## 06 — Optional scheduler-free NCU variant
+
+Keep the sustained-throughput choice as default and expose `variant="ncu"` to disable the scheduler barrier. The native header uses a compile-time switch, with distinct source-keyed libraries. This preserves the highest Tensor-activity result without silently selecting it for every call. The historical direct comparison found it 0.86% slower in continuous Graph timing; the separate migration windows below must not be used to infer a direct ranking.
+
+The migrated ncu variant passed 69 bitwise checks. Its paired 100-replay screen recorded 7.002436 ms versus installed 9.204494 ms. See validation/06-ncu-variant.json; fresh NCU data is in validation/06-ncu-base.json.
+
+## Final packaging checks
+
+The final default and ncu libraries both build using only the standard source cache, without agent_space paths in the compiler commands. CPU dispatch/namespace checks: 112 passed and 2 subtests. isort, Black, registered-test checks, package-test placement, indirect imports and git whitespace checks passed. Full pre-commit was attempted but its GitHub isort hook fetch failed with a GnuTLS connection error; it is not reported as passed. Native files retain the upstream formatting and license.
+
+The final default passed 69 bitwise checks and six ABBA rounds of 100-replay Graph timing: 7.027728 ms versus installed 9.172583 ms. See validation/06-default-final.json.
+
+Fresh in-tree five-metric NCU base checks (three main-kernel samples each, cache-control none): default 83.860% Tensor activity / 6.886773 ms; ncu variant 85.248% / 6.694880 ms. Both profile windows passed bitwise and occupancy checks. These are single-pass diagnostic samples, not the older full-profile 85.25% measurement.

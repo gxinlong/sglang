@@ -41,7 +41,7 @@ def cache_root():
 
 @lru_cache(maxsize=None)
 def artifact_path(variant="default"):
-    if variant != "default":
+    if variant not in ("default", "ncu"):
         raise ValueError(f"Unknown FA3 optimization variant: {variant}")
     digest = hashlib.sha256()
     for path in sorted((ROOT / "native").iterdir()):
@@ -103,7 +103,8 @@ def dependencies(directory):
 
 
 def build(*, variant="default", deps_dir=None, cuda_path=None, output=None):
-    library = Path(output).resolve() if output else artifact_path(variant)
+    default_path = artifact_path(variant)
+    library = Path(output).resolve() if output else default_path
     library.parent.mkdir(parents=True, exist_ok=True)
     with (library.parent / ".build.lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -123,6 +124,7 @@ def build(*, variant="default", deps_dir=None, cuda_path=None, output=None):
         config = json.loads((ROOT / "config.json").read_text())
         definitions = [
             "FLASHATTENTION_DISABLE_FP8_TWO_LEVEL_ACCUMULATION",
+            f"FA3_OPT_DISABLE_SCHEDULER_BARRIER={int(variant == 'ncu')}",
             f"FA3_DENSE_REPACK={int(config['dense_repack'])}",
             f"FA3_PACK_GQA={int(config['pack_gqa'])}",
         ]

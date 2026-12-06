@@ -1,0 +1,155 @@
+{
+  "variant": "ncu",
+  "correctness": {
+    "cases": [
+      {
+        "seed": 20261206,
+        "kv_len": 68416,
+        "layout": "sequential",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 7,
+        "kv_len": 68416,
+        "layout": "shuffled",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 20261208,
+        "kv_len": 68416,
+        "layout": "scattered",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 19,
+        "kv_len": 68415,
+        "layout": "scattered",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 23,
+        "kv_len": 64320,
+        "layout": "shuffled",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 31,
+        "kv_len": 4096,
+        "layout": "scattered",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 37,
+        "kv_len": 129,
+        "layout": "shuffled",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 41,
+        "kv_len": 64,
+        "layout": "scattered",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 43,
+        "kv_len": 1,
+        "layout": "scattered",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 47,
+        "kv_len": 68416,
+        "layout": "scattered",
+        "values": "zero_qk",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 53,
+        "kv_len": 68416,
+        "layout": "shuffled",
+        "values": "amplified_qk",
+        "bitwise_checks": 6
+      }
+    ],
+    "live_metadata_cache_checks": 3,
+    "total_bitwise_checks": 69
+  },
+  "library": "/root/.cache/sglang/fa3_opt/1bb8bb18e7cd03cf76481afd/kernel.so",
+  "binary_sha256": "25a946149d0a1480630b950059842a3963ffa6ba202aa3ea22545be96cec05e1",
+  "benchmark": {
+    "records": [
+      {
+        "round": 0,
+        "backend": "baseline",
+        "event_ms": 9.194288940429688,
+        "wall_ms": 9.195561185479164
+      },
+      {
+        "round": 0,
+        "backend": "candidate",
+        "event_ms": 6.8774560546875,
+        "wall_ms": 6.878519877791405
+      },
+      {
+        "round": 0,
+        "backend": "candidate",
+        "event_ms": 6.949657592773438,
+        "wall_ms": 6.950998157262802
+      },
+      {
+        "round": 0,
+        "backend": "baseline",
+        "event_ms": 9.201791381835937,
+        "wall_ms": 9.202831573784351
+      },
+      {
+        "round": 1,
+        "backend": "baseline",
+        "event_ms": 9.218495483398437,
+        "wall_ms": 9.219839870929718
+      },
+      {
+        "round": 1,
+        "backend": "candidate",
+        "event_ms": 7.099254150390625,
+        "wall_ms": 7.099837921559811
+      },
+      {
+        "round": 1,
+        "backend": "candidate",
+        "event_ms": 7.083377685546875,
+        "wall_ms": 7.0841193944215775
+      },
+      {
+        "round": 1,
+        "backend": "baseline",
+        "event_ms": 9.20340087890625,
+        "wall_ms": 9.20413263142109
+      }
+    ],
+    "occupancy": {
+      "samples": 134,
+      "foreign": [],
+      "errors": []
+    },
+    "summary": {
+      "baseline": {
+        "event_ms": 9.204494171142578,
+        "wall_ms": 9.20559131540358
+      },
+      "candidate": {
+        "event_ms": 7.002436370849609,
+        "wall_ms": 7.003368837758899
+      }
+    }
+  }
+}
