@@ -23,3 +23,9 @@ Migrated build: 9 bitwise checks passed. Complete-call Graph Event time: install
 Replace the warp-wide early exit with a per-row scale-equals-one branch. This preserves the original multiplication for every changing scale and avoids an unnecessary warp vote. The original accepted version reached 80.50% Tensor activity and passed 33 boundary checks; this commit records the freshly rebuilt in-tree entrypoint.
 
 Migrated build: 9 bitwise checks passed. Complete-call Graph Event time: installed 9.182637 ms, candidate 7.260205 ms (20.94% less time in this paired window). Build hash and block records: `validation/04-row-rescale.json`.
+
+## 05 — Shared-memory P with 16-bit writes
+
+Switch PV from register/shared to shared/shared, use UniversalCopy<uint16_t> for P, and omit the RS-only FP8 register permutation. Keep the async-proxy fence and synchronization. This is the sustained-throughput choice; historical full NCU Tensor activity was 83.89%. The rebuilt in-tree API is checked on all 11 cases, including arbitrary pages and causal boundaries.
+
+Migrated build: 69 bitwise checks passed. Complete-call Graph Event time: installed 9.152071 ms, candidate 7.000094 ms (23.51% less time in this paired window). Build hash and block records: `validation/05-shared-p.json`.

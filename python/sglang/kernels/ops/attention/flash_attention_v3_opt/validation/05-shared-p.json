@@ -1,0 +1,155 @@
+{
+  "variant": "default",
+  "correctness": {
+    "cases": [
+      {
+        "seed": 20261206,
+        "kv_len": 68416,
+        "layout": "sequential",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 7,
+        "kv_len": 68416,
+        "layout": "shuffled",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 20261208,
+        "kv_len": 68416,
+        "layout": "scattered",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 19,
+        "kv_len": 68415,
+        "layout": "scattered",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 23,
+        "kv_len": 64320,
+        "layout": "shuffled",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 31,
+        "kv_len": 4096,
+        "layout": "scattered",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 37,
+        "kv_len": 129,
+        "layout": "shuffled",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 41,
+        "kv_len": 64,
+        "layout": "scattered",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 43,
+        "kv_len": 1,
+        "layout": "scattered",
+        "values": "normal",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 47,
+        "kv_len": 68416,
+        "layout": "scattered",
+        "values": "zero_qk",
+        "bitwise_checks": 6
+      },
+      {
+        "seed": 53,
+        "kv_len": 68416,
+        "layout": "shuffled",
+        "values": "amplified_qk",
+        "bitwise_checks": 6
+      }
+    ],
+    "live_metadata_cache_checks": 3,
+    "total_bitwise_checks": 69
+  },
+  "library": "/root/.cache/sglang/fa3_opt/46f1781fc663b59cdd07d319/kernel.so",
+  "binary_sha256": "0569c41b9110cdbd1f44c00b3dae224f84274b99a507f60b9a0c4436eb356d9a",
+  "benchmark": {
+    "records": [
+      {
+        "round": 0,
+        "backend": "baseline",
+        "event_ms": 9.149515380859375,
+        "wall_ms": 9.150832258164883
+      },
+      {
+        "round": 0,
+        "backend": "candidate",
+        "event_ms": 6.820204467773437,
+        "wall_ms": 6.821236498653889
+      },
+      {
+        "round": 0,
+        "backend": "candidate",
+        "event_ms": 6.982694091796875,
+        "wall_ms": 6.983272917568684
+      },
+      {
+        "round": 0,
+        "backend": "baseline",
+        "event_ms": 9.14525390625,
+        "wall_ms": 9.146540090441704
+      },
+      {
+        "round": 1,
+        "backend": "baseline",
+        "event_ms": 9.165921020507813,
+        "wall_ms": 9.166861437261105
+      },
+      {
+        "round": 1,
+        "backend": "candidate",
+        "event_ms": 7.124728393554688,
+        "wall_ms": 7.125602960586548
+      },
+      {
+        "round": 1,
+        "backend": "candidate",
+        "event_ms": 7.0727490234375,
+        "wall_ms": 7.073252089321613
+      },
+      {
+        "round": 1,
+        "backend": "baseline",
+        "event_ms": 9.147593994140625,
+        "wall_ms": 9.148784317076206
+      }
+    ],
+    "occupancy": {
+      "samples": 141,
+      "foreign": [],
+      "errors": []
+    },
+    "summary": {
+      "baseline": {
+        "event_ms": 9.152071075439453,
+        "wall_ms": 9.153254525735974
+      },
+      "candidate": {
+        "event_ms": 7.0000939941406255,
+        "wall_ms": 7.000841116532683
+      }
+    }
+  }
+}
