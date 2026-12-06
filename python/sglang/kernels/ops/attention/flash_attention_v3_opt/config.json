@@ -1,1 +1,1 @@
-{"stage": "warp-identity-rescale", "dense_repack": true, "pack_gqa": false}
+{"stage": "row-identity-rescale", "dense_repack": true, "pack_gqa": false}

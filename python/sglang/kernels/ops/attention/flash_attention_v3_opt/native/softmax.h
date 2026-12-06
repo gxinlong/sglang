@@ -188,16 +188,12 @@ struct Softmax {
         // Reshape acc_o from (MMA=4, MMA_M, MMA_K) to (nrow=(2, MMA_M), ncol=(2, MMA_K))
         Tensor acc_o_rowcol = make_tensor(acc_o.data(), flash::convert_layout_acc_rowcol(acc_o.layout()));
         static_assert(CUTE_STATIC_V(size<0>(acc_o_rowcol)) == kNRows);
-        bool needs_rescale = false;
-        #pragma unroll
-        for (int mi = 0; mi < size(scores_scale); ++mi) {
-            needs_rescale = needs_rescale || scores_scale(mi) != 1.0f;
-        }
-        if (!__any_sync(0xffffffff, needs_rescale)) { return; }
         #pragma unroll
         for (int mi = 0; mi < size<0>(acc_o_rowcol); ++mi) {
-            #pragma unroll
-            for (int ni = 0; ni < size<1>(acc_o_rowcol); ++ni) { acc_o_rowcol(mi, ni) *= scores_scale(mi); }
+            if (scores_scale(mi) != 1.0f) {
+                #pragma unroll
+                for (int ni = 0; ni < size<1>(acc_o_rowcol); ++ni) { acc_o_rowcol(mi, ni) *= scores_scale(mi); }
+            }
         }
     };
 

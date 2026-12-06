@@ -17,3 +17,9 @@ Migrated build: 9 bitwise checks passed. Complete-call Graph Event time: install
 When every row in a warp has scale exactly one, skip the output-accumulator multiplication. Retain the original rescale for every other value; no approximation threshold is introduced. This historical intermediate reached about 79.52% Tensor activity.
 
 Migrated build: 9 bitwise checks passed. Complete-call Graph Event time: installed 9.168109 ms, candidate 7.318562 ms (20.17% less time in this paired window). Build hash and block records: `validation/03-warp-rescale.json`.
+
+## 04 — Per-row exact identity rescale skip
+
+Replace the warp-wide early exit with a per-row scale-equals-one branch. This preserves the original multiplication for every changing scale and avoids an unnecessary warp vote. The original accepted version reached 80.50% Tensor activity and passed 33 boundary checks; this commit records the freshly rebuilt in-tree entrypoint.
+
+Migrated build: 9 bitwise checks passed. Complete-call Graph Event time: installed 9.182637 ms, candidate 7.260205 ms (20.94% less time in this paired window). Build hash and block records: `validation/04-row-rescale.json`.

@@ -1,0 +1,85 @@
+{
+  "variant": "default",
+  "correctness": {
+    "cases": [
+      {
+        "seed": 20261206,
+        "kv_len": 68416,
+        "layout": "sequential",
+        "values": "normal",
+        "bitwise_checks": 6
+      }
+    ],
+    "live_metadata_cache_checks": 3,
+    "total_bitwise_checks": 9
+  },
+  "library": "/root/.cache/sglang/fa3_opt/38234f5b5e8f01cc2a4733e5/kernel.so",
+  "binary_sha256": "6d2e206841c10a77671904af35cce3be08f52aa8e9b46348b6373734ea18d2c7",
+  "benchmark": {
+    "records": [
+      {
+        "round": 0,
+        "backend": "baseline",
+        "event_ms": 9.189247436523438,
+        "wall_ms": 9.19071763753891
+      },
+      {
+        "round": 0,
+        "backend": "candidate",
+        "event_ms": 7.080964965820312,
+        "wall_ms": 7.081397511065006
+      },
+      {
+        "round": 0,
+        "backend": "candidate",
+        "event_ms": 7.2371063232421875,
+        "wall_ms": 7.237701304256916
+      },
+      {
+        "round": 0,
+        "backend": "baseline",
+        "event_ms": 9.176742553710938,
+        "wall_ms": 9.17764812707901
+      },
+      {
+        "round": 1,
+        "backend": "baseline",
+        "event_ms": 9.185734252929688,
+        "wall_ms": 9.186529330909252
+      },
+      {
+        "round": 1,
+        "backend": "candidate",
+        "event_ms": 7.38396728515625,
+        "wall_ms": 7.3847369104623795
+      },
+      {
+        "round": 1,
+        "backend": "candidate",
+        "event_ms": 7.338780517578125,
+        "wall_ms": 7.339489609003067
+      },
+      {
+        "round": 1,
+        "backend": "baseline",
+        "event_ms": 9.178822631835937,
+        "wall_ms": 9.179749228060246
+      }
+    ],
+    "occupancy": {
+      "samples": 144,
+      "foreign": [],
+      "errors": []
+    },
+    "summary": {
+      "baseline": {
+        "event_ms": 9.18263671875,
+        "wall_ms": 9.183661080896854
+      },
+      "candidate": {
+        "event_ms": 7.260204772949219,
+        "wall_ms": 7.260831333696842
+      }
+    }
+  }
+}
