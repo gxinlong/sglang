@@ -1,0 +1,85 @@
+{
+  "variant": "default",
+  "correctness": {
+    "cases": [
+      {
+        "seed": 20261206,
+        "kv_len": 68416,
+        "layout": "sequential",
+        "values": "normal",
+        "bitwise_checks": 6
+      }
+    ],
+    "live_metadata_cache_checks": 3,
+    "total_bitwise_checks": 9
+  },
+  "library": "/root/.cache/sglang/fa3_opt/c87b333ed84edf4563930afc/kernel.so",
+  "binary_sha256": "7200e9035df700790a9a75bb62a9661e8d99e27595787aa4f0ea2ea889d44e96",
+  "benchmark": {
+    "records": [
+      {
+        "round": 0,
+        "backend": "baseline",
+        "event_ms": 9.18142333984375,
+        "wall_ms": 9.183153174817562
+      },
+      {
+        "round": 0,
+        "backend": "candidate",
+        "event_ms": 9.148162841796875,
+        "wall_ms": 9.149677231907845
+      },
+      {
+        "round": 0,
+        "backend": "candidate",
+        "event_ms": 9.156539306640624,
+        "wall_ms": 9.157752133905888
+      },
+      {
+        "round": 0,
+        "backend": "baseline",
+        "event_ms": 9.1553369140625,
+        "wall_ms": 9.156406298279762
+      },
+      {
+        "round": 1,
+        "backend": "baseline",
+        "event_ms": 9.190872192382812,
+        "wall_ms": 9.191830530762672
+      },
+      {
+        "round": 1,
+        "backend": "candidate",
+        "event_ms": 9.189161376953125,
+        "wall_ms": 9.190532229840755
+      },
+      {
+        "round": 1,
+        "backend": "candidate",
+        "event_ms": 9.1768603515625,
+        "wall_ms": 9.178024791181087
+      },
+      {
+        "round": 1,
+        "backend": "baseline",
+        "event_ms": 9.184872436523438,
+        "wall_ms": 9.186304733157158
+      }
+    ],
+    "occupancy": {
+      "samples": 154,
+      "foreign": [],
+      "errors": []
+    },
+    "summary": {
+      "baseline": {
+        "event_ms": 9.178126220703126,
+        "wall_ms": 9.179423684254289
+      },
+      "candidate": {
+        "event_ms": 9.167680969238281,
+        "wall_ms": 9.168996596708894
+      }
+    }
+  }
+}

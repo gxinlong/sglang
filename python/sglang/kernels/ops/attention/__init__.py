@@ -758,3 +758,15 @@ register_kernel(
         capabilities=frozenset({CapabilityRequirement.cuda(min_sm=(8, 9))}),
     )
 )
+
+# Opt-in, separately compiled FA3 specialization; original dispatch stays intact.
+register_kernel(
+    KernelSpec(
+        op="attention.flash_attn_with_kvcache_opt",
+        backend=KernelBackend.JIT,
+        target="sglang.kernels.ops.attention.flash_attention_v3_opt:flash_attn_with_kvcache",
+        capabilities=frozenset(
+            {CapabilityRequirement.cuda(min_sm=(9, 0), max_sm=(9, 0))}
+        ),
+    )
+)
