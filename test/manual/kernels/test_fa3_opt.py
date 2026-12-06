@@ -141,6 +141,11 @@ def validate(variant, full):
     g.replay()
     equal(out, reference(**x))
     assert not torch.equal(before, out)
+    # The producer must reload the live length on every Graph replay.
+    for length in (129, 68416):
+        x["cache_seqlens"].fill_(length)
+        g.replay()
+        equal(out, reference(**x))
     x["v_cache"][:1069].zero_()
     g.replay()
     equal(out, reference(**x))
@@ -150,8 +155,8 @@ def validate(variant, full):
     equal(out, reference(**x))
     return dict(
         cases=results,
-        live_metadata_cache_checks=3,
-        total_bitwise_checks=len(cases) * 6 + 3,
+        live_metadata_cache_checks=5,
+        total_bitwise_checks=len(cases) * 6 + 5,
     )
 
 

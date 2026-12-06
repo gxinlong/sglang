@@ -43,3 +43,44 @@ The final default and ncu libraries both build using only the standard source ca
 The final default passed 69 bitwise checks and six ABBA rounds of 100-replay Graph timing: 7.027728 ms versus installed 9.172583 ms. See validation/06-default-final.json.
 
 Fresh in-tree five-metric NCU base checks (three main-kernel samples each, cache-control none): default 83.860% Tensor activity / 6.886773 ms; ncu variant 85.248% / 6.694880 ms. Both profile windows passed bitwise and occupancy checks. These are single-pass diagnostic samples, not the older full-profile 85.25% measurement.
+
+## 07 — Eliminate producer metadata spills
+
+Vendor `flash_fwd_kernel_sm90.h` and `seqlen.h` from the same pinned FA3 revision.
+The dense standalone producer reads live Q bounds and K length directly and
+constructs sequence state without optional padding/append/rotary metadata. The
+consumer, P layout, synchronization and 24/240 register budgets are unchanged.
+The generic constructor remains available for the non-dense path.
+
+Compiler spills fall from 60 B store / 44 B load and a 24 B frame to zero.
+Disassembly contains no LDL/STL (24 static instructions previously); full NCU
+records 0 local loads/stores versus 7,300 / 9,480. The overall live-GPR peak
+remains 220: these were producer setup/tile-transition spills, not spills of the
+consumer's QK/PV accumulators. This is a resource-traffic improvement, not a
+claimed latency improvement.
+
+Both final entrypoints pass 71 bitwise checks against installed FA3, including
+two new live KV-length changes in the same captured graph. CPU checks: 112
+passed plus 2 subtests; Black/isort and git whitespace checks passed. Matched
+candidate and final builds have identical instruction encodings, including
+scheduling control words. No runtime agent_space dependency is introduced.
+
+Each Graph block uses 10 warmups and 100 continuous replays. Six alternating
+ABBA/BAAB rounds plus the mirrored starting order provide 24 blocks per backend,
+with no discarded warm-start timing samples. Default: old 7.024332 ms, new
+7.019792 ms; ncu: old 7.026691 ms, new 7.023169 ms. These differences (0.06% and
+0.05%) are treated as neutral. All accepted measurement windows passed occupancy
+monitoring; interrupted/contaminated windows were retained outside the commit.
+
+Full NCU (`base`, cache `none`) measures 85.267% Tensor activity. The separate
+single-pass ABBA timing experiment (six kernels/backend) measures old 85.216%
+versus new 85.187%, and 6.772048 ms versus 6.765717 ms. Neither proves a meaningful
+speedup, and the 90% target remains open. See `validation/07-producer-spill.json`
+and the build manifests for complete samples and provenance.
+
+The shared-memory investigation found existing SW128 stores were already
+1-way with zero source-correlated excessive wavefronts. SW64 and two lane-packed
+32-bit-store candidates did not improve performance and are not carried forward.
+Aggregate hardware bank-conflict counters include contention beyond a warp's
+address pattern; they must not be interpreted as proof of a missing swizzle.
+See NVIDIA's [shared-memory triage guide](https://docs.nvidia.com/nsight-compute/ComputeTriage/#symptom-shared-memory-bank-conflicts-are-significant).

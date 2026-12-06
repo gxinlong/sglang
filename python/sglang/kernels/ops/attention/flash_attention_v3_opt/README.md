@@ -102,3 +102,13 @@ python test/manual/kernels/test_fa3_opt.py --variant ncu --full --bench-rounds 2
 Use `flash_attn_with_kvcache(**inputs, variant="ncu")`, or pass `variant="ncu"`
 to `PreparedFA3`. Both variants have separate content-addressed native libraries.
 Neither rebuilds or replaces the installed sgl-kernel wheel.
+
+## Producer spill elimination
+
+Stage 07 removes producer metadata spills while preserving the existing 24/240
+register budgets and live Q/K lengths. Rebuild both source-keyed variants after
+updating. Both variants now pass 71 bitwise checks, including length changes
+inside a captured graph. NCU local loads/stores are zero; sustained throughput
+is effectively unchanged and Tensor activity remains about 85.2%. This stage
+does not claim 90% Tensor activity or a new end-to-end speedup. Detailed evidence
+is in `STAGES.md` and `validation/07-producer-spill.json`.
