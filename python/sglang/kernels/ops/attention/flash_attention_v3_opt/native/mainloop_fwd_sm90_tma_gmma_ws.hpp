@@ -462,7 +462,7 @@ struct CollectiveMainloopFwdSm90 {
         Element const* const ptr_V_new;
         StrideV const stride_V_new;
         Element const* const ptr_Qv;
-        StrideV const stride_Qv;
+        StrideQK const stride_Qv;
         ShapeQPacked const shape_Qv_packed;
         StrideQPacked const stride_Qv_packed;
         Element const* const ptr_rotary_cos;
@@ -779,7 +779,7 @@ struct CollectiveMainloopFwdSm90 {
         PagedKVManager_t paged_kv_manager(
             params.ptr_pagetable, params.shape_pagetable, params.stride_pagetable,
             params.ptr_K, params.shape_K, params.stride_K,
-            params.ptr_V, params.headdim_v, params.stride_V,
+            params.ptr_V, params.headdim_v, cute::conditional_return<!V_colmajor>(params.stride_V, params.stride_K), // Dense V_colmajor never uses the paged manager
             params.page_size_divmod, params.blockN_per_page_size_divmod,
             bidb_kv, bidh_kv, thread_idx, seqlen_info.seqlen_k - n_offset, seqlen_info.leftpad_k + n_offset, bidb_kv_idx
         );
@@ -1874,7 +1874,7 @@ struct CollectiveMainloopFwdSm90 {
         PagedKVManager_t paged_kv_manager(
             params.ptr_pagetable, params.shape_pagetable, params.stride_pagetable,
             params.ptr_K, params.shape_K, params.stride_K,
-            params.ptr_V, params.headdim_v, params.stride_V,
+            params.ptr_V, params.headdim_v, cute::conditional_return<!V_colmajor>(params.stride_V, params.stride_K), // Dense V_colmajor never uses the paged manager
             params.page_size_divmod, params.blockN_per_page_size_divmod,
             bidb_kv, bidh_kv, thread_idx, seqlen_k_new, offset_k, bidb_kv_idx
             // passing offset_k instead of leftpad_k will move the PageTable pointer to the right position

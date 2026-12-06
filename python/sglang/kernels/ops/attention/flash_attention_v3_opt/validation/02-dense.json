@@ -1,0 +1,85 @@
+{
+  "variant": "default",
+  "correctness": {
+    "cases": [
+      {
+        "seed": 20261206,
+        "kv_len": 68416,
+        "layout": "sequential",
+        "values": "normal",
+        "bitwise_checks": 6
+      }
+    ],
+    "live_metadata_cache_checks": 3,
+    "total_bitwise_checks": 9
+  },
+  "library": "/root/.cache/sglang/fa3_opt/1cc9e110aef63023baec19ff/kernel.so",
+  "binary_sha256": "9fce35cf7e40468cdcff7acfda50e1abeea239157be15e33352d73a4d2fdf677",
+  "benchmark": {
+    "records": [
+      {
+        "round": 0,
+        "backend": "baseline",
+        "event_ms": 9.15317138671875,
+        "wall_ms": 9.154554642736912
+      },
+      {
+        "round": 0,
+        "backend": "candidate",
+        "event_ms": 7.70998779296875,
+        "wall_ms": 7.710345052182674
+      },
+      {
+        "round": 0,
+        "backend": "candidate",
+        "event_ms": 7.709542846679687,
+        "wall_ms": 7.710190676152706
+      },
+      {
+        "round": 0,
+        "backend": "baseline",
+        "event_ms": 9.117445678710938,
+        "wall_ms": 9.118465520441532
+      },
+      {
+        "round": 1,
+        "backend": "baseline",
+        "event_ms": 9.1443798828125,
+        "wall_ms": 9.145560935139656
+      },
+      {
+        "round": 1,
+        "backend": "candidate",
+        "event_ms": 7.84844482421875,
+        "wall_ms": 7.849801145493984
+      },
+      {
+        "round": 1,
+        "backend": "candidate",
+        "event_ms": 7.864862670898438,
+        "wall_ms": 7.865787297487259
+      },
+      {
+        "round": 1,
+        "backend": "baseline",
+        "event_ms": 9.180476684570312,
+        "wall_ms": 9.181433953344822
+      }
+    ],
+    "occupancy": {
+      "samples": 148,
+      "foreign": [],
+      "errors": []
+    },
+    "summary": {
+      "baseline": {
+        "event_ms": 9.148868408203125,
+        "wall_ms": 9.15000376291573
+      },
+      "candidate": {
+        "event_ms": 7.783209533691406,
+        "wall_ms": 7.784031042829156
+      }
+    }
+  }
+}

@@ -1,1 +1,1 @@
-{"stage": "aligned-baseline", "dense_repack": false, "pack_gqa": true}
+{"stage": "dense-kv-overlap", "dense_repack": true, "pack_gqa": false}
