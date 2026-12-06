@@ -29,6 +29,40 @@ register_cpu_ci(est_time=12, suite="base-a-test-cpu")
 
 
 class TestW4AFp8CheckpointSchema(CustomTestCase):
+    def test_w4afp8_humming_only_replaces_expert_method(self):
+        from unittest.mock import Mock
+
+        from sglang.srt.layers.linear import LinearBase
+        from sglang.srt.layers.moe import MoeRunnerBackend
+        from sglang.srt.layers.moe.fused_moe_triton import FusedMoE
+        from sglang.srt.layers.quantization.fp8 import Fp8LinearMethod
+        from sglang.srt.layers.quantization.humming import W4AFp8HummingMoEMethod
+        from sglang.srt.layers.quantization.unquant import UnquantizedLinearMethod
+        from sglang.srt.layers.quantization.w4afp8 import W4AFp8Config, W4AFp8MoEMethod
+
+        config = W4AFp8Config.from_config(
+            {"quant_method": "w4afp8", "ignore": ["lm_head"]}
+        )
+        linear, experts = Mock(spec=LinearBase), Mock(spec=FusedMoE)
+        for backend, expected in (
+            (MoeRunnerBackend.AUTO, W4AFp8MoEMethod),
+            (MoeRunnerBackend.HUMMING, W4AFp8HummingMoEMethod),
+        ):
+            with self.subTest(backend=backend), patch(
+                "sglang.srt.layers.moe.get_moe_runner_backend", return_value=backend
+            ):
+                self.assertIsInstance(
+                    config.get_quant_method(linear, "lm_head"), UnquantizedLinearMethod
+                )
+                self.assertIsInstance(
+                    config.get_quant_method(linear, "model.layers.0.self_attn.o_proj"),
+                    Fp8LinearMethod,
+                )
+                self.assertIsInstance(
+                    config.get_quant_method(experts, "model.layers.0.mlp.experts"),
+                    expected,
+                )
+
     def test_packed_tensor_shapes(self):
         schema = _W4AFp8CheckpointWeightSchema(group_size=128)
         attrs = schema.get_tensors_attrs(

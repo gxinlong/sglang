@@ -140,6 +140,8 @@ def humming_moe_runner_core_run(
     apply_routed_scaling_factor: bool = True,
 ) -> torch.Tensor:
     runner = HummingRunnerCore.runner_cores[moe_runner_id]
+    if gemm_type == "w4afp8_grouped":
+        return runner._run_w4afp8_grouped(hidden_states, topk_weights, topk_ids)
     if gemm_type == "indexed":
         return runner._run_indexed_gemm(
             hidden_states=hidden_states,
@@ -674,6 +676,99 @@ class HummingRunnerCore(MoeRunnerCore):
         )
 
         return buffers["output"]
+
+    def _run_w4afp8_grouped(self, x, topk_weights, topk_ids):
+        """Use FP8 rows and expert offsets from the native W4AFP8 routing kernels."""
+        from sglang.kernels.ops.moe.cutlass_prepare_moe_input import (
+            cutlass_prepare_moe_input,
+        )
+        from sglang.kernels.ops.moe.ep_moe_kernels import (
+            post_reorder_for_cutlass_moe,
+            pre_reorder_for_cutlass_moe,
+            silu_mul_static_tensorwise_quant_for_cutlass_moe,
+        )
+
+        m, k = x.shape
+        if m == 0:
+            return torch.empty_like(x)
+        n = self.config.intermediate_size_per_partition
+        topk = topk_ids.size(1)
+        rows = m * topk
+        experts = self.num_experts
+        ids = topk_ids.int().contiguous()
+        x = x.contiguous()
+        weights = topk_weights.contiguous()
+        offsets = ids.new_empty(experts + 1)
+        sizes = ids.new_empty((2, experts, 3))
+        a_map, src2dst = ids.new_empty((2, rows)).unbind()
+        cutlass_prepare_moe_input(
+            ids,
+            offsets,
+            sizes[0],
+            sizes[1],
+            a_map,
+            src2dst,
+            experts,
+            n,
+            k,
+            transpose_problem_sizes=True,
+        )
+        # offsets is already the contiguous int32 [E+1] Humming expert_layout.
+        # Keep every scratch tensor on this forward's stream, including on replay.
+        scale1, scale2 = self.layer.w13_input_scale, self.layer.w2_input_scale
+        configs = self.get_humming_gemm_configs(HummingGemmType.GROUPED_CONTIGUOUS)
+        inp = x.new_empty((rows, k), dtype=torch.float8_e4m3fn)
+        pre_reorder_for_cutlass_moe(x, inp, src2dst, ids, scale1, experts, topk, m, k)
+        gate_up = x.new_empty((rows, 2 * n))
+        HummingMethod.forward_layer(
+            layer=self.layer,
+            inputs=inp,
+            outputs=gate_up,
+            input_scale=scale1,
+            valid_shape_m=rows,
+            expert_layout=offsets,
+            sublayer_name="w13",
+            compute_config=configs["compute_config_str"],
+            tuning_config=configs["w13_tuning_config_str"],
+        )
+        del inp
+        down_in = x.new_empty((rows, n), dtype=torch.float8_e4m3fn)
+        silu_mul_static_tensorwise_quant_for_cutlass_moe(
+            gate_up,
+            down_in,
+            scale2,
+            offsets[-1:],
+            rows,
+            n,
+        )
+        del gate_up
+        down = x.new_empty((rows, k))
+        HummingMethod.forward_layer(
+            layer=self.layer,
+            inputs=down_in,
+            outputs=down,
+            input_scale=scale2,
+            valid_shape_m=rows,
+            expert_layout=offsets,
+            sublayer_name="w2",
+            compute_config=configs["compute_config_str"],
+            tuning_config=configs["w2_tuning_config_str"],
+        )
+        out = torch.empty_like(x)
+        factor = self.config.routed_scaling_factor
+        post_reorder_for_cutlass_moe(
+            down,
+            out,
+            src2dst,
+            ids,
+            weights,
+            experts,
+            topk,
+            m,
+            k,
+            1.0 if factor is None else factor,
+        )
+        return out
 
     def _run_grouped_contiguous_gemm(
         self,

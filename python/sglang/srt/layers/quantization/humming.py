@@ -1280,3 +1280,65 @@ class HummingMoEMethod(FusedMoEMethodBase):
 
         quant_info = HummingMoeQuantInfo(layer=layer)
         return self.runner.run(dispatch_output, quant_info)
+
+
+class W4AFp8HummingMoEMethod(HummingMoEMethod):
+    """W4AFP8 checkpoint loading for Humming GEMMs with native W4AFP8 routing."""
+
+    def __init__(self, config):
+        _lazy_import_humming()
+        if config.moe_activation_scheme != "static":
+            raise ValueError("W4AFP8 Humming experts require static activation scales")
+        super().__init__(
+            HummingLayerQuantizationConfig(
+                weight_schema=_W4AFp8CheckpointWeightSchema(config.group_size),
+                input_schema=BaseInputSchema.from_config(
+                    {"quant_method": "fp8", "activation_scheme": "static"}
+                ),
+            )
+        )
+
+    def create_moe_runner(self, layer, moe_runner_config):
+        from sglang.srt.layers.moe.moe_runner.humming import HummingRunnerCore
+        from sglang.srt.layers.moe.utils import get_moe_a2a_backend
+
+        cfg = moe_runner_config
+        if (
+            not get_moe_a2a_backend().is_none()
+            or cfg.num_local_experts != cfg.num_experts
+        ):
+            raise ValueError(
+                "W4AFP8 with Humming grouped GEMMs requires standard dispatch and EP=1"
+            )
+        if (
+            cfg.params_dtype != torch.bfloat16
+            or cfg.activation != "silu"
+            or not cfg.is_gated
+            or cfg.swiglu_limit is not None
+            or cfg.apply_router_weight_on_input
+            or cfg.no_combine
+            or any(
+                x is not None
+                for x in (cfg.gemm1_alpha, cfg.gemm1_beta, cfg.gemm1_clamp_limit)
+            )
+        ):
+            raise ValueError(
+                "W4AFP8 with Humming grouped GEMMs requires BF16, standard SwiGLU and output-side routing weights"
+            )
+        self.core = HummingRunnerCore(cfg)
+        self.core.layer = layer
+
+    def apply(self, layer, dispatch_output):
+        from sglang.srt.layers.moe.moe_runner.humming import humming_moe_runner_core_run
+        from sglang.srt.layers.moe.token_dispatcher import StandardCombineInput
+
+        topk = dispatch_output.topk_output
+        out = humming_moe_runner_core_run(
+            moe_runner_id=id(self.core),
+            gemm_type="w4afp8_grouped",
+            hidden_states=dispatch_output.hidden_states,
+            topk_weights=topk.topk_weights,
+            topk_ids=topk.topk_ids,
+            output_dtype=layer.params_dtype,
+        )
+        return StandardCombineInput(hidden_states=out)

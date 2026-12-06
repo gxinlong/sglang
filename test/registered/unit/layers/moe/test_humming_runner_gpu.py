@@ -22,6 +22,82 @@ class TestHummingRunnerGPU(CustomTestCase):
         if not torch.cuda.is_available():
             raise unittest.SkipTest("CUDA is not available")
 
+    @torch.inference_mode()
+    def test_w4afp8_grouped_matches_cutlass(self):
+        from sglang.srt.layers.moe.token_dispatcher.standard import (
+            StandardDispatchOutput,
+        )
+        from sglang.srt.layers.moe.topk import StandardTopKOutput
+        from sglang.srt.layers.quantization.humming import W4AFp8HummingMoEMethod
+        from sglang.srt.layers.quantization.w4afp8 import W4AFp8Config, W4AFp8MoEMethod
+
+        if torch.cuda.get_device_capability() != (9, 0):
+            self.skipTest("CUTLASS INT4 x FP8 reference requires SM90")
+        torch.manual_seed(42)
+        e, n, k, m, topk = 4, 512, 1024, 53, 2
+        config = W4AFp8Config()
+        runner_cfg = MoeRunnerConfig(
+            num_experts=e,
+            num_local_experts=e,
+            intermediate_size_per_partition=n,
+            hidden_size=k,
+            params_dtype=torch.bfloat16,
+            top_k=topk,
+            routed_scaling_factor=0.625,
+        )
+        ref, hybrid = W4AFp8MoEMethod(config), W4AFp8HummingMoEMethod(config)
+        layers = []
+        with torch.device("cuda"):
+            for method in (ref, hybrid):
+                layer = torch.nn.Module()
+                layer.params_dtype = torch.bfloat16
+                method.create_weights(
+                    layer, e, k, n, torch.bfloat16, weight_loader=lambda *args: None
+                )
+                method.create_moe_runner(layer, runner_cfg)
+                layers.append(layer)
+            # Two packers see exactly the same signed INT4 checkpoint bytes,
+            # nonuniform group scales, and different static W13/W2 scales.
+            for sub, scale in (("w13", 0.03125), ("w2", 0.015625)):
+                weight = getattr(layers[0], sub + "_weight")
+                weight.random_(-128, 128)
+                ws = getattr(layers[0], sub + "_weight_scale_inv")
+                ws.uniform_(0.003, 0.012)
+                ws.copy_(ws.bfloat16())
+                a = getattr(layers[0], sub + "_input_scale")
+                a.fill_(scale)
+                a[0].mul_(0.5)
+                for suffix in ("weight", "weight_scale_inv", "input_scale"):
+                    getattr(layers[1], sub + "_" + suffix).copy_(
+                        getattr(layers[0], sub + "_" + suffix)
+                    )
+            for method, layer in zip((ref, hybrid), layers):
+                method.process_weights_after_loading(layer)
+            x = torch.randn(m, k, dtype=torch.bfloat16)
+            weights = torch.rand(m, topk).softmax(dim=-1)
+            ids = torch.randint(0, e - 1, (m, topk * 2), dtype=torch.int32)[:, ::2]
+            ids[0] = -1
+            ids[1, 1] = e
+            batch = StandardDispatchOutput(x, None, StandardTopKOutput(weights, ids, x))
+            expected = ref.apply(layers[0], batch).hidden_states.float()
+            actual = hybrid.apply(layers[1], batch).hidden_states.float()
+            self.assertTrue(actual.isfinite().all())
+            self.assertTrue((actual[0] == 0).all())
+            self.assertGreater(expected.norm().item(), 0)
+            self.assertLess(
+                ((actual - expected).norm() / expected.norm()).item(), 0.025
+            )
+            self.assertGreater(
+                torch.nn.functional.cosine_similarity(
+                    actual.flatten(), expected.flatten(), dim=0
+                ).item(),
+                0.999,
+            )
+            empty = StandardDispatchOutput(
+                x[:0], None, StandardTopKOutput(weights[:0], ids[:0], x[:0])
+            )
+            self.assertEqual(hybrid.apply(layers[1], empty).hidden_states.shape, (0, k))
+
     def test_indexed_two_gemms_with_different_m_tiles(self):
         if get_device_sm() != 90:
             self.skipTest("Distinct WGMMA M tiles require SM90")
