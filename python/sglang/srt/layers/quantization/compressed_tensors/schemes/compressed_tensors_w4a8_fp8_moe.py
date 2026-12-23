@@ -84,7 +84,7 @@ class CompressedTensorsW4AFP8MoE(CompressedTensorsMoEScheme):
         input_quant,
     ):
         self.quant_config = quant_config
-        config = self.quant_config.target_scheme_map["Linear"].get("weights")
+        config = weight_quant if weight_quant is not None else self.quant_config.target_scheme_map["Linear"].get("weights")
         self.num_bits = config.num_bits
         self.packed_factor = 32 // config.num_bits
         self.group_size = config.group_size
@@ -93,7 +93,7 @@ class CompressedTensorsW4AFP8MoE(CompressedTensorsMoEScheme):
 
         assert config.symmetric, "Only symmetric quantization is supported"
         assert (
-            self.quant_config.quant_format == CompressionFormat.pack_quantized.value
+            self.quant_config.quant_format in (CompressionFormat.pack_quantized.value, CompressionFormat.mixed_precision.value, CompressionFormat.int_quantized.value)
         ), (
             f"W4AFP8MoE requires pack-quantized format, got {self.quant_config.quant_format}"
         )
