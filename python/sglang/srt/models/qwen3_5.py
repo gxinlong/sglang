@@ -550,7 +550,7 @@ class Qwen3_5GatedDeltaNet(nn.Module):
 
     def _bind_packed_weight_loaders(self, module):
         """Bind packed-checkpoint-aware loaders to all relevant params of a merged module."""
-        for attr_name in ("weight", "weight_scale_inv", "weight_scale", "input_scale"):
+        for attr_name in ("weight", "weight_packed", "weight_scale_inv", "weight_scale", "input_scale"):
             param = getattr(module, attr_name, None)
             if param is None:
                 continue
@@ -565,7 +565,10 @@ class Qwen3_5GatedDeltaNet(nn.Module):
         """Return checkpoint-side split sizes for this param type."""
         if isinstance(param, BlockQuantScaleParameter):
             # Split by output blocks, not raw output sizes.
-            block_n, _ = module.quant_method.quant_config.weight_block_size
+            wbs = getattr(module, "weight_block_size", None) or getattr(
+                module.quant_method.quant_config, "weight_block_size", None
+            )
+            block_n, _ = wbs
             block_n = 1 if getattr(param, "format_ue8m0", False) else block_n
             return [
                 (module.output_sizes[idx] + block_n - 1) // block_n

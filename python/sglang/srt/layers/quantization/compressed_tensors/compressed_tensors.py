@@ -49,6 +49,7 @@ from sglang.srt.layers.quantization.compressed_tensors.schemes import (
     CompressedTensorsW4A16Mxfp4,
     CompressedTensorsW4A16Mxfp4MoE,
     CompressedTensorsW4A16Nvfp4MoE,
+    CompressedTensorsW4AFP8,
     CompressedTensorsW4AFP8MoE,
     CompressedTensorsW8A8Fp8,
     CompressedTensorsW8A8Fp8MoE,
@@ -338,8 +339,13 @@ class CompressedTensorsConfig(QuantizationConfig):
         """Get the weight block size from the quantization config."""
         if "Linear" in self.target_scheme_map:
             weights_config = self.target_scheme_map["Linear"].get("weights")
-            if weights_config and hasattr(weights_config, "block_structure"):
-                return weights_config.block_structure
+            if weights_config and getattr(weights_config, "block_structure", None):
+                return list(weights_config.block_structure)
+        for sc in (self.target_scheme_map or {}).values():
+            if isinstance(sc, dict):
+                weights_config = sc.get("weights")
+                if weights_config and getattr(weights_config, "block_structure", None):
+                    return list(weights_config.block_structure)
         return None
 
     @classmethod
@@ -513,12 +519,22 @@ class CompressedTensorsConfig(QuantizationConfig):
             and is_dynamic
         )
 
-    def _is_wint4afp8(self, weight_quant: BaseModel, input_quant: BaseModel) -> bool:
+    def _is_wint4afp8(
+        self,
+        weight_quant: BaseModel,
+        input_quant: BaseModel,
+        quant_format: Optional[str] = None,
+    ) -> bool:
         """Detect W4AFP8: packed INT4 weights + 8-bit dynamic per-token activations."""
         if weight_quant is None or input_quant is None:
             return False
+        fmt = quant_format if quant_format is not None else self.quant_format
         return (
-            self.quant_format == CompressionFormat.pack_quantized.value
+            fmt in (
+                CompressionFormat.pack_quantized.value,
+                CompressionFormat.int_quantized.value,
+                CompressionFormat.mixed_precision.value,
+            )
             and weight_quant.num_bits == 4
             and weight_quant.type == QuantizationType.INT
             and weight_quant.symmetric
@@ -942,6 +958,17 @@ class CompressedTensorsConfig(QuantizationConfig):
                     raise NotImplementedError(
                         "Current platform does not support w8a8 mxfp8 quantization."
                     )
+
+            if (
+                self._is_wint4afp8(weight_quant, input_quant, quant_format)
+                and input_quant.type == QuantizationType.FLOAT
+            ):
+                return CompressedTensorsW4AFP8(
+                    strategy=weight_quant.strategy,
+                    num_bits=weight_quant.num_bits,
+                    group_size=weight_quant.group_size,
+                    symmetric=weight_quant.symmetric,
+                )
 
             if self._is_fp8_w8a8(weight_quant, input_quant):
                 is_fp8_w8a8_supported = self._check_scheme_supported(
